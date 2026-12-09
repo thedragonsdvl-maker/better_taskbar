@@ -349,7 +349,7 @@ impl App {
         } else {
             add(14, self.tr("Personalizează BlurDesk…", "Customize BlurDesk…"), false);
             sep();
-            add(10, self.tr("Iconițe pe desktop", "Desktop icons"), !self.cfg.borrow().hide_desk);
+            add(10, self.tr("Iconițe pe desktop", "Desktop icons"), self.cfg.borrow().show_desk);
             add(11, self.tr("Pornește odată cu Windows", "Start with Windows"), sys::autostart());
             add(12, self.tr("Manager de activități", "Task Manager"), false);
             sep();
@@ -393,8 +393,8 @@ impl App {
             }
             5 => sys::end_task(&wins),
             10 => {
-                let hidden = self.cfg.borrow().hide_desk;
-                self.set_prefs(&json!({"desk": hidden}));
+                let shown = self.cfg.borrow().show_desk;
+                self.set_prefs(&json!({"desk": !shown}));
             }
             11 => self.set_prefs(&json!({"autostart": !sys::autostart()})),
             12 => sys::open("taskmgr.exe"),

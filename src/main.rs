@@ -64,7 +64,8 @@ pub struct Config {
     pub desk: Vec<String>,
     /// bar order after icons were dragged, running apps included
     pub order: Vec<String>,
-    pub hide_desk: bool,
+    /// the row of apps on the desktop, off unless turned on in the settings
+    pub show_desk: bool,
     /// manual moves: app -> category
     pub cats: HashMap<String, String>,
     seeded: bool,
@@ -263,6 +264,8 @@ fn load_config(dir: &std::path::Path) -> Config {
 }
 
 unsafe fn run() -> Result<()> {
+    // when the computer starts, many programs load at once and the bar should not wait for them
+    let _ = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
     let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     OleInitialize(None)?;
     let _dq = CreateDispatcherQueueController(DispatcherQueueOptions {
@@ -715,6 +718,10 @@ impl App {
         }
         let n = self.ticks.get();
         self.ticks.set(n.wrapping_add(1));
+        if n == 40 {
+            // everything is loaded by now
+            let _ = SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+        }
         if n % 6 == 0 && !screens().iter().map(|s| s.key).eq(self.mons.iter().map(|m| m.screen.key)) {
             return restart();
         }

@@ -202,7 +202,7 @@ impl App {
     pub fn send_prefs(&self, kind: usize) {
         let mut v = serde_json::to_value(&self.cfg.borrow().prefs).unwrap_or_default();
         v["lang"] = json!(if self.en() { "en" } else { "ro" });
-        v["desk"] = json!(!self.cfg.borrow().hide_desk);
+        v["desk"] = json!(self.cfg.borrow().show_desk);
         v["autostart"] = json!(sys::autostart());
         let e = self.key_err.get();
         v["key_err"] = json!([e.0, e.1]);
@@ -215,7 +215,7 @@ impl App {
         let mut all = serde_json::to_value(&old).unwrap_or_default();
         for (k, v) in patch {
             match (k.as_str(), v.as_bool()) {
-                ("desk", Some(on)) => self.cfg.borrow_mut().hide_desk = !on,
+                ("desk", Some(on)) => self.cfg.borrow_mut().show_desk = on,
                 ("autostart", Some(on)) => sys::set_autostart(on),
                 _ => {
                     if let Some(slot) = all.get_mut(k) {
@@ -243,7 +243,7 @@ impl App {
             }
         }
         // always behind the open windows, right above the desktop
-        let show = if self.cfg.borrow().hide_desk { SWP_HIDEWINDOW } else { SWP_SHOWWINDOW };
+        let show = if self.cfg.borrow().show_desk { SWP_SHOWWINDOW } else { SWP_HIDEWINDOW };
         let _ = SetWindowPos(self.desk, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | show);
         self.bind_keys(true);
         let n = self.views.borrow().len();
