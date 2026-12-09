@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+body::after{content:"";position:fixed;inset:0;border-radius:calc(18px*var(--round,1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);pointer-events:none}
+.card{position:absolute;border-radius:12px;transition:background .15s}
+.card:hover{background:rgba(255,255,255,.14)}
+.card.act{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.head{display:flex;align-items:center;gap:8px;padding:0 5px 0 9px;font-size:12px}
+.head .ic{--s:20px}
+.head span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head em{font-style:normal;font-size:10.5px;padding:2px 7px;border-radius:9px;background:rgba(255,255,255,.14);white-space:nowrap;flex:none}
+.head button{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;opacity:.75;flex:none}
+.head button:hover{background:#d93a3a;opacity:1}
+.head svg{width:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+</style>
+<body><script src="i18n.js"></script><script src="common.js"></script>
+<script>
+on({
+  windows(d) {
+    const k = 1 / devicePixelRatio;
+    const cards = d.items.map(w => {
+      const c = el('div', 'card' + (w.active ? ' act' : '')), h = el('div', 'head'), x = el('button');
+      c.style.cssText = `left:${w.x * k}px;top:${w.y * k}px;width:${w.w * k}px;height:${w.ht * k}px`;
+      h.style.height = d.head * k + 'px';
+      x.innerHTML = '<svg viewBox="0 0 12 12"><path d="m2 2 8 8M10 2l-8 8"/></svg>';
+      x.title = tr('Închide fereastra');
+      x.onclick = e => { e.stopPropagation(); send('winclose', w.h); };
+      c.title = w.title;
+      c.onclick = () => send('win', w.h);
+      c.onauxclick = e => { if (e.button === 1) send('winclose', w.h); };
+      h.append(icon(d), el('span', '', w.title));
+      if (w.min) h.append(el('em', '', tr('Minimizată')));
+      else if (w.mon) h.append(el('em', '', tr('Ecranul') + ' ' + w.mon));
+      h.append(x);
+      c.append(h);
+      return c;
+    });
+    document.body.replaceChildren(...cards);
+  },
+});
+</script>

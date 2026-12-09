@@ -1,0 +1,22 @@
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-drag:none}
+html,body{height:100%;overflow:hidden;background:transparent;color:#f4f5f8;font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;cursor:default}
+input{font:inherit;color:inherit;background:none;border:0;outline:0;user-select:text}
+button{font:inherit;color:inherit;background:none;border:0;outline:0}
+.ic{display:block;position:relative;width:var(--s);height:var(--s);border-radius:var(--ir,34%);overflow:hidden;flex:none;
+  background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06));
+  transition:transform .28s cubic-bezier(.22,.25,0,1),filter .15s}
+.ic::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 1px rgba(255,255,255,.28)}
+.ic img{position:absolute;inset:17%;width:66%;height:66%;object-fit:contain}
+.ic.full img{inset:0;width:100%;height:100%;object-fit:cover}
+.app{display:flex;flex-direction:column;align-items:center;min-width:0}
+.app:hover .ic{filter:brightness(1.12)}
+.app:active .ic{transform:scale(.88)}
+.app span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-align:center}
+html.still *,html.still *::before,html.still *::after{transition:none!important;animation:none!important}
+/* battery: a capsule filled to the charge level */
+.bat{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;height:18px;min-width:38px;padding:0 8px;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.2);color:#fff;font-size:11.5px;line-height:1}
+.bat i{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.26)}
+.bat.ch i{background:#1f9d55}.bat.low i{background:#d93a3a}
+.bat b{position:relative;font-weight:700;font-variant-numeric:tabular-nums}
+.bat svg{position:relative;width:7.5px!important;height:10.5px!important;fill:#fff;stroke:none}

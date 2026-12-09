@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+body{display:grid;grid-auto-flow:column;grid-auto-columns:12.4vw;justify-content:center;align-items:start;padding-top:1vw}
+.app{--s:5.3vw}
+.app span{font-size:1.12vw;margin-top:.7vw;line-height:1.4;text-shadow:0 1px 3px rgba(0,0,0,.6);padding:0 .4vw}
+.ic{background:linear-gradient(160deg,rgba(50,56,74,.62),rgba(40,44,60,.5))}
+</style>
+<body><script src="i18n.js"></script><script src="common.js"></script>
+<script>
+on({ apps: d => document.body.replaceChildren(...d.desk.map(i => d.apps.find(a => a.id === i)).filter(Boolean).map(a => tile(a, launch))) });
+</script>

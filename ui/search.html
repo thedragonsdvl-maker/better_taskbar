@@ -1,0 +1,98 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+body::after{content:"";position:fixed;inset:0;border-radius:calc(5vw*var(--round,1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);pointer-events:none}
+#in{height:100%;overflow-y:auto;padding:2.2vw 2.2vw 13vw;display:flex;flex-direction:column;gap:1.7vw}
+#in::-webkit-scrollbar{width:0}
+section{background:rgba(255,255,255,.075);border-radius:3.2vw;padding:2.1vw 2.3vw;flex:none}
+h2{font-size:2.05vw;font-weight:600;margin-bottom:1.8vw;display:flex;justify-content:space-between}
+h2 button{font-size:1.75vw;opacity:.8}h2 button:hover{opacity:1}
+.row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));row-gap:1.6vw}
+.app{--s:6.6vw;padding:0 .4vw}.app span{font-size:1.5vw;margin-top:.8vw;line-height:1.4}
+.chips{display:flex;flex-wrap:wrap;gap:1.2vw}
+.chip{font-size:1.8vw;padding:.75vw 1.9vw;border-radius:3vw;background:rgba(255,255,255,.14);display:flex;gap:1.1vw;align-items:center;transition:background .15s,transform .2s}
+.chip:hover{background:rgba(255,255,255,.22)}.chip:active{transform:scale(.95)}
+.chip b{font-weight:400;opacity:.65}.chip b:hover{opacity:1}
+.line{font-size:1.95vw;padding:1.15vw 1.4vw;border-radius:1.8vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line:hover,.line.sel{background:rgba(255,255,255,.11)}
+.chip.sel{background:rgba(255,255,255,.3)}
+.sel .ic{outline:.3vw solid rgba(255,255,255,.75);outline-offset:.35vw}
+#pill{position:fixed;left:50%;bottom:1.9vw;transform:translateX(-50%);width:54vw;height:7.3vw;border-radius:3.65vw;padding:0 2.8vw;display:flex;align-items:center;
+  background:linear-gradient(90deg,#5d5a77,#4b5c78 45%,#4d6b5e);box-shadow:0 .5vw 2vw rgba(0,0,0,.35)}
+#pill input{font-size:2.15vw;width:100%}
+#pill input::placeholder{color:transparent;background:linear-gradient(90deg,#b39dff,#7db8ff 45%);-webkit-background-clip:text;background-clip:text}
+</style>
+<div id="in"></div>
+<label id="pill"><input placeholder="Ce cauți?" spellcheck="false" aria-label="Căutare"></label>
+<script src="i18n.js"></script><script src="common.js"></script>
+<script>
+// [name, ms-settings page, keywords]
+const SET = [['Ecran', 'display', 'monitor rezolutie luminozitate'], ['Sunet', 'sound', 'volum audio'], ['Bluetooth', 'bluetooth', 'casti'],
+  ['Wi-Fi', 'network-wifi', 'internet retea'], ['Baterie', 'batterysaver', 'energie'], ['Actualizări Windows', 'windowsupdate', 'update'],
+  ['Lumină de noapte', 'nightlight', 'ecran'], ['Fundal', 'personalization-background', 'wallpaper'], ['Culori', 'colors', 'tema intunecat'],
+  ['Aplicații instalate', 'appsfeatures', 'dezinstalare'], ['Stocare', 'storagesense', 'disc spatiu'], ['Confidențialitate', 'privacy', 'securitate'],
+  ['Mouse', 'mousetouchpad', 'cursor'], ['Tastatură', 'typing', 'limba'], ['Data și ora', 'dateandtime', 'ceas'],
+  ['Imprimante', 'printers', 'scaner'], ['VPN', 'network-vpn', 'retea'], ['Despre PC', 'about', 'sistem']];
+const WEB = { google: 'https://www.google.com/search?q=', bing: 'https://www.bing.com/search?q=', duckduckgo: 'https://duckduckgo.com/?q=' };
+let apps = [], desk = [], act = [], sel = 0, reset;
+const box = $('#in'), q = $('input');
+const recent = () => load('recent', []);
+const keep = s => { s = s.trim(); if (s) store('recent', [s, ...recent().filter(x => x !== s)].slice(0, 8)); };
+const sec = (title, ...kids) => { const s = el('section'); if (title) s.append(el('h2', '', tr(title))); s.append(...kids); return s; };
+const go = a => { keep(q.value.trim() || a.name); launch(a); };
+const wrap = (cls, kids) => { const r = el('div', cls); r.append(...kids); return r; };
+const row = l => wrap('row', l.map(a => tile(a, go)));
+const chip = (t, f) => { const c = el('div', 'chip'); c.append(el('span', '', t)); c.onclick = f; return c; };
+const setting = s => chip(tr(s[0]), () => { keep(q.value); send('launch', 'ms-settings:' + s[1]); });
+const mark = () => act.forEach((a, i) => a.classList.toggle('sel', i === sel));
+
+const home = () => {
+  const out = [], u = load('uses', {});
+  const top = apps.filter(a => u[a.id]).sort((a, b) => u[b.id] - u[a.id]);
+  const sug = [...new Set([...top, ...desk, ...apps])].slice(0, 8);
+  if (sug.length) out.push(sec('Aplicații sugerate', row(sug)));
+  out.push(sec('Setări', wrap('chips', SET.slice(0, 6).map(setting))));
+  const r = recent();
+  if (r.length) {
+    const s = sec('Căutări recente', wrap('chips', r.map(t => {
+      const k = chip(t, () => { q.value = t; draw(); q.focus(); }), x = el('b', '', '✕');
+      x.onclick = e => { e.stopPropagation(); store('recent', recent().filter(y => y !== t)); draw(); };
+      k.append(x);
+      return k;
+    })));
+    const b = el('button', '', tr('Șterge tot'));
+    b.onclick = () => { store('recent', []); draw(); };
+    $('h2', s).append(b);
+    out.push(s);
+  }
+  return out;
+};
+const results = s => {
+  const out = [], m = match(apps, s).slice(0, 16), n = norm(s);
+  if (m.length) out.push(sec('Aplicații', row(m)));
+  const st = SET.filter(x => norm(x[0] + ' ' + tr(x[0]) + ' ' + x[2]).includes(n));
+  if (st.length) out.push(sec('Setări', wrap('chips', st.map(setting))));
+  const line = (t, url) => { const l = el('div', 'line', t); l.onclick = () => { keep(s); send('launch', url + encodeURIComponent(s)); }; return l; };
+  out.push(sec('', line(tr('Caută „{}” pe internet').replace('{}', () => s), WEB[prefs.engine]), line(tr('Caută „{}” în fișiere').replace('{}', () => s), 'search-ms:query=')));
+  return out;
+};
+const draw = () => {
+  const s = q.value.trim();
+  box.replaceChildren(...(s ? results(s) : home()));
+  act = s ? [...box.querySelectorAll('.app,.chip,.line')] : [];
+  sel = 0;
+  mark();
+};
+q.oninput = () => { box.scrollTop = 0; draw(); };
+onkeydown = e => {
+  const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (e.key === 'Escape') { if (q.value) { q.value = ''; draw(); } else send('close'); }
+  else if (e.key === 'Enter') act[sel]?.click();
+  else if (d && act.length) { e.preventDefault(); sel = (sel + d + act.length) % act.length; mark(); act[sel].scrollIntoView({ block: 'nearest' }); }
+  else if (e.key.length === 1) q.focus();
+};
+on({
+  apps: d => { apps = d.apps; desk = d.desk.map(i => apps.find(a => a.id === i)).filter(Boolean); draw(); },
+  opened() { clearTimeout(reset); draw(); q.focus(); },
+  closed() { reset = setTimeout(() => { q.value = ''; draw(); }, 200); },
+});
+</script>

@@ -1,0 +1,89 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="controls.css">
+<style>
+body{display:flex;flex-direction:column;padding:4.4vw 6vw 3vw}
+body::after{content:"";position:fixed;inset:0;border-radius:calc(3vw*var(--round,1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);pointer-events:none}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+h1{font-size:3.5vw;font-weight:650;letter-spacing:-.01em;margin-bottom:.8vw}
+p{font-size:1.7vw;opacity:.78;line-height:1.5;margin-bottom:2.4vw}
+.hi{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.hi h1{font-size:4.6vw}.hi p{max-width:54vw}.hi .note{font-size:1.4vw;opacity:.6;margin:2.6vw 0 0}
+.logo{width:12vw;height:12vw;margin-bottom:2.6vw}
+.logo rect{transform-box:fill-box;transform-origin:50% 100%;animation:up .8s cubic-bezier(.22,.25,0,1) backwards}
+.logo rect:nth-of-type(2){animation-delay:.12s}.logo rect:nth-of-type(n+3){animation-delay:.3s}
+@keyframes up{from{opacity:0;transform:scale(.3)}}
+main .box+.box,.themes+.box{margin-top:1.8vw}
+main>.scroll{flex:1;min-height:0;padding:.8vw 0 2vw;-webkit-mask:linear-gradient(#0000,#000 1vw,#000 calc(100% - 3vw),#0000)}
+footer{display:flex;align-items:center;gap:1.2vw;padding-top:2vw}
+#dots{flex:1;display:flex;gap:.8vw}
+#dots i{width:.9vw;height:.9vw;border-radius:1vw;background:rgba(255,255,255,.28);transition:width .3s var(--ease),background .2s}
+#dots i.on{width:2.8vw;background:var(--accent)}
+footer .btn{padding:1.1vw 2.8vw;font-size:1.6vw}footer .quiet{background:none;opacity:.75}
+.tip{display:flex;align-items:center;gap:1.8vw;min-height:5.6vw}.tip+.tip{border-top:1px solid rgba(255,255,255,.07)}
+.tip kbd{min-width:15vw;text-align:center}
+</style>
+<main></main>
+<footer><div id="dots"></div></footer>
+<script src="i18n.js"></script><script src="common.js"></script><script src="controls.js"></script>
+<script>
+draggable();
+let apps = [], pins = [], step = +sessionStorage.step || 0, redraw = null;
+const main = $('main'), MAX = 14;
+const head = (t, s) => [el('h1', '', tr(t)), el('p', '', tr(s))];
+const LOGO = '<svg class="logo" viewBox="0 0 120 120"><rect x="6" y="10" width="108" height="100" rx="30" fill="var(--accent)" opacity=".28"/><rect x="22" y="22" width="76" height="52" rx="15" fill="var(--accent)"/><rect x="22" y="84" width="76" height="15" rx="7.500" fill="#fff" opacity=".9"/></svg>';
+const pick = () => {
+  const g = el('div', 'grid scroll');
+  redraw = () => {
+    if (!apps.length) return g.replaceChildren(el('p', '', tr('Se caută aplicațiile…')));
+    g.replaceChildren(...apps.map(a => {
+      const has = pins.includes(a.id), t = tile(a, () => {
+        if (!has && pins.length >= MAX) return;
+        pins = has ? pins.filter(i => i !== a.id) : [...pins, a.id];
+        send('pins', '', { list: pins });
+        redraw();
+      });
+      t.oncontextmenu = e => e.preventDefault();
+      t.classList.toggle('on', has);
+      return t;
+    }));
+  };
+  redraw();
+  return g;
+};
+const tip = (k, t) => { const d = el('div', 'tip'); d.append(el('kbd', '', tr(k)), tr(t)); return d; };
+const STEPS = [
+  () => {
+    const d = el('div', 'hi');
+    d.innerHTML = LOGO;
+    d.append(...head('Bine ai venit', 'O bară și un sertar de aplicații din sticlă, cu animații fluide, pentru Windows.'), seg('lang', LANG),
+      el('p', 'note', tr('Bara Windows e doar ascunsă. Revine imediat ce închizi BlurDesk.')));
+    return [d];
+  },
+  () => [...head('Alege aspectul', 'Vezi schimbarea imediat, pe bară și aici.'), themes(), box(row('Forma iconițelor', '', seg('shape', SHAPES)), row('Poziția iconițelor', '', seg('align', [['left', 'Stânga'], ['center', 'Centru']])))],
+  () => [...head('Alege aplicațiile de pe bară', 'Click pe o aplicație ca să o pui sau să o scoți.'), pick()],
+  () => [el('h1', '', tr('Cum vrei să meargă')), el('p'), box(
+    row('Previzualizarea ferestrelor', 'Toate ferestrele unei aplicații, cu imagine live', seg('peek', PEEK)),
+    row('Pornește odată cu Windows', '', toggle('autostart')),
+    row('Iconițe pe desktop', 'Rândul de aplicații de deasupra barei', toggle('desk')),
+    row('Butoanele de navigare', 'Ferestre deschise, desktop și înapoi', toggle('nav')),
+    row('Animații', '', toggle('anim')))],
+  () => [...head('Gata!', 'Câteva lucruri bune de știut:'), box(
+    ...(prefs.key_apps ? [tip(prefs.key_apps, 'deschide aplicațiile')] : []), ...(prefs.key_search ? [tip(prefs.key_search, 'deschide căutarea')] : []),
+    tip('Click dreapta', 'pe bară: personalizare și ieșire'), tip('Rotița', 'peste iconița de volum schimbă volumul'))],
+];
+const done = () => { sessionStorage.removeItem('step'); send('setupdone'); };
+const show = (n, dir = 1) => {
+  step = sessionStorage.step = n;
+  syncs.length = 0;
+  redraw = null;
+  main.replaceChildren(...STEPS[n]());
+  main.animate([{ opacity: 0, transform: `translateX(${dir * 4}vw)` }, { opacity: 1, transform: 'none' }], { duration: dur(340), easing: 'cubic-bezier(.22,.25,0,1)' });
+  const last = n === STEPS.length - 1, f = $('footer');
+  $('#dots').replaceChildren(...STEPS.map((_, i) => el('i', i === n ? 'on' : '')));
+  f.replaceChildren($('#dots'), ...(last ? [] : [btn('Sari peste', done, 'quiet')]), ...(n ? [btn('Înapoi', () => show(n - 1, -1))] : []), btn(last ? 'Începe' : 'Mai departe', last ? done : () => show(n + 1), 'main'));
+};
+onkeydown = e => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') $('.main').click(); };
+on({
+  prefs() { if ($('.main')) sync(); else show(step, 0); },
+  apps(d) { apps = d.apps; const same = redraw && pins.join() === d.pins.join() && main.dataset.n == apps.length; pins = d.pins; main.dataset.n = apps.length; if (!same) redraw?.(); },
+});
+</script>

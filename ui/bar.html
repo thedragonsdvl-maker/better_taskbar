@@ -1,0 +1,195 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+body{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px;font-size:12px}
+.g{display:flex;align-items:center;gap:2px;height:100%}
+.b{height:78vh;min-width:78vh;border-radius:12px;display:grid;place-items:center;position:relative;transition:background .15s,transform .25s cubic-bezier(.22,.25,0,1)}
+.b:hover,.b.on{background:rgba(255,255,255,.13)}.b:active{transform:scale(.9)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tasks{display:flex;gap:2px}
+.t{--s:var(--bi,58vh)}
+.t::before{content:"";position:absolute;top:0;left:50%;width:0;height:2.5px;border-radius:2px;background:#fff;opacity:.55;transform:translateX(-50%);transition:width .25s cubic-bezier(.22,.25,0,1),opacity .2s}
+.t.run::before{width:5px;opacity:.4}.t.here::before{width:11px;opacity:.75}.t.act::before{width:16px;opacity:1;background:color-mix(in srgb,var(--accent,#fff) 60%,#fff)}.t.act{background:rgba(255,255,255,.1)}
+.t.drag{z-index:5;scale:1.12;transition:none;background:rgba(255,255,255,.16)!important}.t.drag:active{transform:none}
+.t.drop{transition:translate .25s cubic-bezier(.22,.25,0,1),scale .25s,background .15s}
+.t.new{animation:in .3s cubic-bezier(.22,.25,0,1)}
+@keyframes in{from{opacity:0;transform:scale(.6)}}
+#nav{grid-column:1}#nav+.g{grid-column:2}#right{grid-column:3;justify-content:flex-end}
+#st{display:flex;gap:9px;padding:0 9px;align-items:center}#st svg{width:17px;height:17px}
+#clk{padding:0 9px;line-height:1.3;text-align:right;font-variant-numeric:tabular-nums;display:block}
+body.left{grid-template-columns:auto auto 1fr}body.left .g:nth-of-type(2){margin-left:6px}
+[hidden]{display:none!important}
+</style>
+<div class="g" id="nav">
+  <button class="b" data-s="recents" title="Ferestre deschise"><svg viewBox="0 0 24 24"><path d="M7 6v12M12 6v12M17 6v12"/></svg></button>
+  <button class="b" data-s="home" title="Desktop"><svg viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="4"/></svg></button>
+  <button class="b" data-s="back" title="Înapoi"><svg viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+</div>
+<div class="g">
+  <button class="b" id="search" title="Căutare"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
+  <button class="b" id="apps" title="Aplicații"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none" id="dots"></svg></button>
+  <div id="tasks"></div>
+</div>
+<div class="g" id="right">
+  <button class="b" data-s="tray" title="Iconițe ascunse"><svg viewBox="0 0 24 24"><path d="m6.5 14.5 5.5-5.5 5.5 5.5"/></svg></button>
+  <button class="b" id="st" title="Setări rapide (rotița schimbă volumul)"></button>
+  <button class="b" id="clk" data-s="clock" title="Notificări și calendar"></button>
+</div>
+<script src="i18n.js"></script><script src="common.js"></script>
+<script>
+const P = [5.5, 12, 18.5];
+$('#dots').innerHTML = P.flatMap(y => P.map(x => `<circle cx="${x}" cy="${y}" r="1.7"/>`)).join('');
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => send('sys', b.dataset.s));
+$('#apps').onclick = () => send('toggle', 'apps');
+$('#search').onclick = () => send('toggle', 'search');
+$('#st').onclick = () => send('toggle', 'quick');
+let now = null;
+$('#st').onwheel = e => {
+  if (!now) return;
+  now = { ...now, mute: false, vol: Math.max(0, Math.min(100, now.vol + (e.deltaY < 0 ? 2 : -2))) };
+  send('vol', '', { v: now.vol });
+  status({ s: now });
+};
+addEventListener('contextmenu', e => { if (!e.target.closest('.t')) send('menu'); });
+
+// button positions: the drawer grows out of its button
+const lay = () => {
+  const c = i => { const r = $(i).getBoundingClientRect(); return (r.left + r.width / 2) * devicePixelRatio; };
+  send('layout', '', { apps: c('#apps'), search: c(prefs.search_btn === false ? '#apps' : '#search') });
+};
+new ResizeObserver(lay).observe($('#tasks'));
+addEventListener('resize', lay);
+
+const T = new Map();
+let held = null, late = null;
+const EASE = 'cubic-bezier(.22,.25,0,1)';
+// dragging an icon: it follows the mouse while its neighbours make room
+const draggable = (b, id, busy) => {
+  const box = $('#tasks');
+  let x0 = null, grab = 0;
+  const step = (n, dx) => n.animate([{ translate: dx + 'px' }, { translate: '0px' }], { duration: dur(220), easing: EASE });
+  const follow = x => {
+    const w = b.offsetWidth, want = x - grab;
+    for (;;) {
+      const l = b.previousElementSibling, r = b.nextElementSibling;
+      // the neighbours move, not the icon itself: that would end the pointer capture
+      if (l && want < l.offsetLeft + w / 2) { const o = l.offsetLeft; box.insertBefore(l, r); step(l, o - l.offsetLeft); }
+      else if (r && want > r.offsetLeft - w / 2) { const o = r.offsetLeft; box.insertBefore(r, b); step(r, o - r.offsetLeft); }
+      else break;
+    }
+    b.style.translate = want - b.offsetLeft + 'px';
+  };
+  const end = save => {
+    if (x0 === null) return;
+    x0 = null;
+    if (held !== b) return;
+    held = null;
+    b.classList.add('drop');
+    b.classList.remove('drag');
+    b.style.translate = '0px';
+    setTimeout(() => { b.classList.remove('drop'); b.style.translate = ''; }, dur(260));
+    if (save) { late = null; send('order', '', { list: [...box.children].map(n => n.dataset.id) }); }
+    else if (late) { const d = late; late = null; tasks(d); }
+  };
+  b.dataset.id = id;
+  b.addEventListener('pointerdown', e => { if (e.button === 0) { x0 = e.clientX; grab = e.clientX - b.offsetLeft; } });
+  b.addEventListener('pointermove', e => {
+    if (x0 === null) return;
+    if (!(e.buttons & 1)) return end(true);
+    if (held !== b) {
+      if (Math.abs(e.clientX - x0) < 7) return;
+      held = b;
+      busy();
+      b.setPointerCapture(e.pointerId);
+      b.classList.add('drag');
+      send('unpeek');
+    }
+    follow(e.clientX);
+  });
+  b.addEventListener('pointerup', () => end(true));
+  b.addEventListener('pointercancel', () => end(false));
+};
+const tasks = d => {
+  if (held) { late = d; return; }
+  const seen = new Set(), first = !T.size, box = $('#tasks');
+  d.items.forEach((a, i) => {
+    seen.add(a.id);
+    let b = T.get(a.id);
+    if (!b) {
+      b = el('button', 'b t' + (first ? '' : ' new'));
+      b.append(icon(a));
+      // all windows of the app, on hover or long press
+      let wait, skip = false;
+      const peek = () => {
+        const r = b.getBoundingClientRect(), k = devicePixelRatio;
+        send('peek', a.id, { x: (r.left + r.width / 2) * k, w: r.width * k });
+      };
+      const soon = (mode, ms, f) => {
+        clearTimeout(wait);
+        if (prefs.peek === mode && b.classList.contains('run')) wait = setTimeout(f, ms);
+      };
+      b.onpointerenter = e => { if (e.buttons) return; if (prefs.peek === 'hover' && b.classList.contains('run')) send('warm'); soon('hover', prefs.peek_delay, peek); };
+      b.onpointerdown = e => { skip = false; clearTimeout(wait); if (e.button === 0) soon('hold', 350, () => { skip = true; peek(); }); };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(wait);
+      b.onclick = () => {
+        if (!skip) {
+          b.firstChild.animate([{ transform: 'none' }, { transform: 'translateY(-16%) scale(1.06)' }, { transform: 'none' }], { duration: dur(320), easing: 'ease-out' });
+          send('task', a.id);
+        }
+        skip = false;
+      };
+      draggable(b, a.id, () => { skip = true; clearTimeout(wait); });
+      b.oncontextmenu = e => { e.preventDefault(); send('menu', a.id); };
+      b.onauxclick = e => { if (e.button === 1) send('launch', a.id); };
+      T.set(a.id, b);
+    }
+    b.ariaLabel = a.name;
+    // the preview already shows the name
+    b.title = a.n && prefs.peek === 'hover' ? '' : a.name;
+    b.classList.toggle('run', a.n > 0);
+    // a long mark: open on this display; a dot: minimized or on another one
+    b.classList.toggle('here', a.on.includes(d.mon));
+    b.classList.toggle('act', a.active === d.mon);
+    if (box.children[i] !== b) box.insertBefore(b, box.children[i] || null);
+  });
+  for (const [k, b] of T) if (!seen.has(k)) { b.remove(); T.delete(k); }
+};
+let tick;
+const clock = () => {
+  clearTimeout(tick);
+  const n = new Date(), l = prefs.lang === 'ro' ? 'ro' : navigator.language.startsWith('en') ? navigator.language : 'en-GB';
+  const t = { hour: prefs.h24 ? '2-digit' : 'numeric', minute: '2-digit', hourCycle: prefs.h24 ? 'h23' : 'h12' };
+  if (prefs.seconds) t.second = '2-digit';
+  $('#clk').replaceChildren(el('div', '', n.toLocaleTimeString(l, t)));
+  if (prefs.date) $('#clk').append(el('div', '', n.toLocaleDateString(l, { weekday: 'short', day: 'numeric', month: 'short' })));
+  const step = prefs.seconds ? 1000 : 60000;
+  tick = setTimeout(clock, step + 20 - n % step);
+};
+
+const S = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+const arc = (d, on) => `<path d="${d}" opacity="${on ? 1 : .35}"/>`;
+const status = ({ s }) => {
+  now = s;
+  const lv = s.bars ?? 4;
+  const vol = speaker(s.mute, s.vol);
+  const net = !s.online ? S('<circle cx="12" cy="12" r="8"/><path d="m6.500 6.500 11 11"/>')
+    : s.wifi ? S(arc('M3 9.500a13 13 0 0 1 18 0', lv > 3) + arc('M6.200 13a8.300 8.300 0 0 1 11.600 0', lv > 2) + arc('M9.300 16.300a4 4 0 0 1 5.400 0', lv > 1) + '<path d="M12 19.500h.01"/>')
+    : S('<rect x="3.500" y="5" width="17" height="11" rx="2"/><path d="M12 16v3.500M8 19.500h8"/>');
+  $('#st').innerHTML = vol + net + (s.battery == null ? '' : battery(s));
+};
+on({
+  tasks, status,
+  prefs() {
+    document.body.classList.toggle('left', prefs.align === 'left');
+    $('#nav').style.display = prefs.nav ? '' : prefs.align === 'left' ? 'none' : 'flex';
+    $('#nav').style.visibility = prefs.nav ? '' : 'hidden';
+    $('#search').hidden = !prefs.search_btn;
+    $('[data-s=tray]').hidden = !prefs.tray;
+    const name = (b, t, k) => $(b).title = tr(t) + (k ? ` (${k})` : '');
+    name('#search', 'Căutare', prefs.key_search);
+    name('#apps', 'Aplicații', prefs.key_apps);
+    clock();
+    requestAnimationFrame(lay);
+  },
+  panel: d => { $('#apps').classList.toggle('on', d.open === 1); $('#search').classList.toggle('on', d.open === 2); $('#st').classList.toggle('on', d.open === 4); },
+});
+</script>

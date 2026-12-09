@@ -1,0 +1,40 @@
+/* Controls shared by the settings page and the welcome setup. 1vw = 1% of the panel width. */
+:root{--ease:cubic-bezier(.22,.25,0,1)}
+body{font-size:1.55vw}
+button:focus-visible,input:focus-visible{outline:.22vw solid rgba(255,255,255,.75);outline-offset:.2vw}
+[hidden]{display:none!important}
+.box{background:rgba(255,255,255,.07);border-radius:2vw;padding:.5vw 1.8vw}
+.row{display:flex;align-items:center;gap:2vw;min-height:6vw;padding:1vw 0}
+.row+.row{border-top:1px solid rgba(255,255,255,.07)}
+.row>div:first-child{flex:1;min-width:0}
+.row small{display:block;font-size:1.3vw;opacity:.66;margin-top:.25vw}
+.row small.err{color:#ff9d8f;opacity:1}
+.btn{padding:.85vw 2vw;border-radius:3vw;background:rgba(255,255,255,.14);transition:background .15s,transform .2s var(--ease)}
+.btn:hover{background:rgba(255,255,255,.22)}.btn:active{transform:scale(.95)}
+.btn.main{background:var(--accent);font-weight:600}.btn.main:hover{filter:brightness(1.12)}
+.tg{width:5vw;height:2.8vw;border-radius:1.4vw;background:rgba(255,255,255,.2);position:relative;transition:background .2s;flex:none}
+.tg::after{content:"";position:absolute;left:.35vw;top:.35vw;width:2.1vw;height:2.1vw;border-radius:50%;background:#fff;transition:transform .28s var(--ease)}
+.tg.on{background:var(--accent)}.tg.on::after{transform:translateX(2.2vw)}
+.seg{display:flex;gap:.3vw;padding:.35vw;border-radius:2.4vw;background:rgba(0,0,0,.22);flex:none}
+.seg button{padding:.6vw 1.6vw;border-radius:2vw;transition:background .18s}
+.seg button:hover{background:rgba(255,255,255,.1)}.seg button.on{background:rgba(255,255,255,.24)}
+.rng{display:flex;align-items:center;gap:1.4vw;flex:none}
+.rng output{min-width:5.2vw;text-align:right;font-variant-numeric:tabular-nums;opacity:.85}
+.rng input{appearance:none;width:24vw;height:.7vw;border-radius:1vw;background:linear-gradient(90deg,var(--accent) var(--f,50%),rgba(255,255,255,.2) var(--f,50%))}
+.rng input::-webkit-slider-thumb{appearance:none;width:2vw;height:2vw;border-radius:50%;background:#fff;box-shadow:0 .2vw .7vw rgba(0,0,0,.4)}
+.sw{display:flex;gap:.8vw;align-items:center;flex:none}
+.sw button{width:2.7vw;height:2.7vw;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);transition:transform .2s var(--ease)}
+.sw button:hover{transform:scale(1.12)}.sw button.on{box-shadow:0 0 0 .22vw rgba(20,20,26,.9),0 0 0 .45vw #fff}
+.sw input{width:9vw;padding:.6vw 1vw;border-radius:1vw;background:rgba(0,0,0,.25);font-size:1.4vw;text-align:center}
+.sw input.bad{box-shadow:inset 0 0 0 .16vw #e2574c}
+.themes{display:grid;grid-template-columns:repeat(4,1fr);gap:1.3vw}
+.th{text-align:center;font-size:1.4vw}
+.th i{display:block;height:8vw;border-radius:1.7vw;margin-bottom:.7vw;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:transform .25s var(--ease),box-shadow .15s}
+.th:hover i{transform:scale(1.03)}.th.on i{box-shadow:inset 0 0 0 .3vw #fff}
+.th i::before{content:"";position:absolute;left:18%;right:18%;bottom:14%;height:26%;border-radius:1vw;background:rgba(255,255,255,.2)}
+.th i::after{content:"";position:absolute;left:24%;bottom:20%;width:1.5vw;height:1.5vw;border-radius:.5vw;background:var(--a);box-shadow:2.2vw 0 rgba(255,255,255,.55),4.4vw 0 rgba(255,255,255,.55)}
+.grid{display:grid;align-content:start;grid-template-columns:repeat(8,minmax(0,1fr));gap:1.4vw .4vw}
+.app{--s:5vw;padding:0 .3vw;position:relative}.app span{font-size:1.2vw;margin-top:.6vw}
+.app.on::after{content:"✓";position:absolute;right:12%;top:-.4vw;width:1.9vw;height:1.9vw;border-radius:50%;background:var(--accent);font-size:1.2vw;line-height:1.9vw;text-align:center;font-weight:700}
+.scroll{overflow-y:auto}.scroll::-webkit-scrollbar{width:0}
+kbd{font:inherit;font-weight:600;padding:.5vw 1.2vw;border-radius:1vw;background:rgba(255,255,255,.15);white-space:nowrap}

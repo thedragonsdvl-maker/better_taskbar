@@ -1,0 +1,155 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+/* 1vw = 1% of the drawer width */
+:root{--ease:cubic-bezier(.22,.25,0,1)}
+body::after{content:"";position:fixed;inset:0;border-radius:calc(2.8vw*var(--round,1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);pointer-events:none}
+.view{position:fixed;inset:0;overflow-y:auto;
+  -webkit-mask:linear-gradient(#0000 0,#000 4vw,#000 calc(100% - 12vw),rgba(0,0,0,.28) calc(100% - 7vw),#0000 100%)}
+.view::-webkit-scrollbar,.inner::-webkit-scrollbar{width:0}
+.apps{display:grid;grid-template-columns:repeat(var(--cols,8),minmax(0,1fr));grid-auto-rows:calc(57.6vw/var(--cols,8) + 5.9vw);align-content:start}
+#list{padding:6.2vw 4.2vw 12vw}
+.app{--s:calc(57.6vw/var(--cols,8));padding:0 .5vw}
+.app span{font-size:1.5vw;margin-top:.9vw;line-height:1.35}
+.sel .ic{outline:.25vw solid rgba(255,255,255,.75);outline-offset:.35vw}
+
+/* folders */
+#home{display:grid;grid-template-columns:repeat(4,18.2vw);justify-content:space-between;row-gap:2.5vw;align-content:start;padding:5.2vw 6vw 13vw;
+  transition:transform .36s var(--ease),opacity .18s;will-change:transform,opacity}
+.fold{text-align:center}
+.card{width:18.2vw;height:18.2vw;border-radius:4.6vw;padding:1.75vw;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.06));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
+  transition:background .18s,transform .28s var(--ease)}
+.fold:hover .card{background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.1))}
+.card>.ic{--s:4.1vw}.card>.ic:hover{filter:brightness(1.18);transform:scale(1.08)}.card>.ic:active{transform:scale(.88)}
+.more{width:4.1vw;height:4.1vw;border-radius:var(--ir,34%);display:grid;place-items:center;font-size:1.45vw;font-weight:600;background:rgba(255,255,255,.14)}
+.fold>span{display:block;font-size:1.65vw;margin-top:.8vw}
+body.in #home{transform:scale(.9);opacity:0;pointer-events:none}
+
+#folder{position:fixed;inset:3.2vw 3.2vw 10.2vw;border-radius:4.6vw;background:rgba(255,255,255,.085);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);overflow:hidden;
+  visibility:hidden;transform-origin:0 0;will-change:transform,opacity}
+body.in #folder{visibility:visible}
+.inner{height:100%;overflow-y:auto;padding:8vw 1.4vw 3vw;-webkit-mask:linear-gradient(#0000 5vw,#000 8vw,#000 calc(100% - 3vw),#0000)}
+#title{position:absolute;z-index:1;left:2.2vw;top:1.7vw;font-size:2.3vw;font-weight:600;display:flex;align-items:center;gap:.9vw;padding:.5vw 1.5vw .5vw .7vw;border-radius:2vw}
+#title:hover{background:rgba(255,255,255,.1)}#title svg{width:2.5vw}
+
+/* bottom: search and the folders / A–Z switch */
+#dock{position:fixed;left:50%;bottom:2.6vw;transform:translateX(-50%);display:flex;gap:1vw}
+#pill,#mode{height:5.6vw;border-radius:2.8vw;background:rgba(24,24,28,.72);backdrop-filter:blur(1.6vw);box-shadow:0 .4vw 1.6vw rgba(0,0,0,.28)}
+#pill{width:31vw;display:flex;align-items:center;gap:1.2vw;padding:0 2vw;transition:width .3s var(--ease)}
+#pill:has(input:not(:placeholder-shown)){width:44vw}
+#pill svg{width:2.1vw;flex:none;opacity:.8}
+#pill input{font-size:1.8vw;width:100%}
+#pill input::placeholder{color:#c9cad1}
+#mode{width:5.6vw;display:grid;place-items:center;font-size:1.6vw;font-weight:600;transition:transform .25s var(--ease),background .15s}
+#mode:hover{background:rgba(64,64,74,.8)}#mode:active{transform:scale(.9)}#mode svg{width:2.3vw}
+#none{position:fixed;inset:0;display:none;place-items:center;font-size:1.9vw;opacity:.8;pointer-events:none}
+[hidden]{display:none!important}
+</style>
+<div class="view" id="home"></div>
+<div class="view apps" id="list" hidden></div>
+<div id="folder"><button id="title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg><b></b></button><div class="inner apps"></div></div>
+<div id="none">Nicio aplicație găsită</div>
+<div id="dock">
+  <label id="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input placeholder="Caută" spellcheck="false" aria-label="Caută aplicații"></label>
+  <button id="mode"></button>
+</div>
+<script src="i18n.js"></script><script src="common.js"></script>
+<script>
+let apps = [], cats = [], shown = [], sel = -1, folder = null, from = null, reset;
+const home = $('#home'), list = $('#list'), fold = $('#folder'), inner = $('.inner'), q = $('input'), mode = $('#mode');
+const EASE = 'cubic-bezier(.22,.25,0,1)';
+const inCat = c => apps.filter(a => a.cat === c);
+const flat = () => load('flat', false);
+const box = () => folder && !q.value ? inner : list;
+
+const mark = () => {
+  [...box().children].forEach((c, i) => c.classList.toggle('sel', i === sel));
+  if (sel >= 0) box().children[sel]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+};
+// folder card: 8 icons that launch directly + how many more there are
+const card = c => {
+  const all = inCat(c), f = el('div', 'fold'), k = el('div', 'card');
+  const uses = load('uses', {});
+  const top = [...all].sort((a, b) => (uses[b.id] || 0) - (uses[a.id] || 0));
+  const n = all.length > 9 ? 8 : 9;
+  k.append(...top.slice(0, n).map(a => {
+    const i = icon(a);
+    i.title = a.name;
+    i.onclick = e => { e.stopPropagation(); launch(a); };
+    i.oncontextmenu = e => { e.preventDefault(); send('menu', a.id); };
+    return i;
+  }));
+  if (all.length > n) k.append(el('div', 'more', '+' + (all.length - n)));
+  f.append(k, el('span', '', tr(c)));
+  f.onclick = () => enter(c, k);
+  f.dataset.cat = c;
+  return f;
+};
+const fill = () => {
+  shown = inCat(folder);
+  $('#title b').textContent = tr(folder);
+  inner.replaceChildren(...shown.map(a => tile(a, launch)));
+};
+// a folder grows out of its card and shrinks back into it
+const shape = k => {
+  const a = k.getBoundingClientRect(), b = { x: fold.offsetLeft, y: fold.offsetTop, w: fold.offsetWidth, h: fold.offsetHeight };
+  return { transform: `translate(${a.left - b.x}px,${a.top - b.y}px) scale(${a.width / b.w},${a.height / b.h})`, opacity: .35 };
+};
+const enter = (c, k) => {
+  folder = c; from = k; sel = -1;
+  fill();
+  inner.scrollTop = 0;
+  const s = shape(k);
+  document.body.classList.add('in');
+  fold.getAnimations().forEach(a => a.cancel());
+  fold.animate([s, { transform: 'none', opacity: 1 }], { duration: dur(374), easing: EASE });
+  inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur(170), delay: dur(45), fill: 'backwards' });
+};
+const leave = (fast) => {
+  if (!folder) return;
+  const c = folder;
+  folder = null; sel = -1;
+  if (fast) { document.body.classList.remove('in'); return; }
+  const k = [...home.children].find(f => f.dataset.cat === c)?.firstChild || from;
+  document.body.classList.remove('in');
+  fold.animate([{ transform: 'none', opacity: 1, visibility: 'visible' }, { ...shape(k), opacity: 0, visibility: 'visible' }], { duration: dur(226), easing: 'cubic-bezier(.424,0,.534,1)' });
+};
+const draw = () => {
+  const s = q.value, grid = s || flat();
+  if (grid) {
+    leave(true);
+    shown = match(apps, s);
+    sel = s ? 0 : -1;
+    list.replaceChildren(...shown.map(a => tile(a, launch)));
+  } else {
+    shown = [];
+    sel = -1;
+    home.replaceChildren(...cats.filter(c => inCat(c).length).map(card));
+    if (folder) inCat(folder).length ? fill() : leave(true);
+  }
+  list.hidden = !grid;
+  home.hidden = !!grid;
+  mode.innerHTML = flat() ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>' : 'A–Z';
+  mode.title = tr(flat() ? 'Arată foldere pe categorii' : 'Arată toate aplicațiile, de la A la Z');
+  mark();
+  $('#none').style.display = apps.length && s && !shown.length ? 'grid' : 'none';
+};
+const appear = v => v.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: dur(260), easing: EASE });
+mode.onclick = () => { store('flat', !flat()); q.value = ''; leave(true); draw(); appear(flat() ? list : home); q.focus(); };
+$('#title').onclick = () => leave();
+inner.onclick = e => { if (e.target === inner) leave(); };
+onmousedown = e => { if (folder && !e.target.closest('#folder,#dock')) leave(); };
+q.oninput = () => { list.scrollTop = 0; draw(); };
+onkeydown = e => {
+  const m = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: prefs.columns, ArrowUp: -prefs.columns }[e.key];
+  if (e.key === 'Escape') { if (q.value) { q.value = ''; draw(); } else if (folder) leave(); else send('close'); }
+  else if (e.key === 'Enter' && shown[sel]) launch(shown[sel]);
+  else if (m && shown.length) { e.preventDefault(); sel = sel < 0 ? 0 : Math.max(0, Math.min(shown.length - 1, sel + m)); mark(); }
+  else if (e.key.length === 1) q.focus();
+};
+on({
+  apps: d => { apps = d.apps; cats = d.cats; draw(); },
+  opened() { clearTimeout(reset); q.focus(); },
+  closed() { reset = setTimeout(() => { q.value = ''; leave(true); draw(); list.scrollTop = home.scrollTop = 0; }, 260); },
+});
+</script>

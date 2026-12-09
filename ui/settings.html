@@ -1,0 +1,174 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="controls.css">
+<style>
+body{display:grid;grid-template-columns:23vw 1fr}
+body::after{content:"";position:fixed;inset:0;border-radius:calc(3vw*var(--round,1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);pointer-events:none}
+nav{padding:2.6vw 1.4vw;display:flex;flex-direction:column;gap:.35vw;background:rgba(0,0,0,.14);min-height:0}
+nav h1{font-size:2.1vw;font-weight:650;padding:0 1.3vw 1.6vw}
+nav button{text-align:left;padding:1.05vw 1.3vw;border-radius:1.5vw;transition:background .15s}
+nav button:hover{background:rgba(255,255,255,.08)}nav button.on{background:rgba(255,255,255,.16)}
+nav footer{margin-top:auto;font-size:1.2vw;opacity:.6;padding:0 1.3vw;line-height:1.5}
+main{padding:2.6vw 2.8vw 3vw;min-height:0;height:100%}
+main h2{font-size:2.1vw;font-weight:600;margin-bottom:1.6vw}
+main h3{font-size:1.5vw;font-weight:600;margin:1.9vw 0 1vw}
+main p{font-size:1.35vw;opacity:.7;margin-bottom:1.1vw}
+#x{position:fixed;right:1.9vw;top:1.9vw;width:3.6vw;height:3.6vw;border-radius:50%;display:grid;place-items:center;z-index:1}
+#x:hover{background:rgba(255,255,255,.14)}#x svg{width:1.5vw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.key{min-width:17vw;text-align:center;font-variant-numeric:tabular-nums}.key.rec{background:var(--accent)}
+.pick{display:flex;gap:1vw;align-items:center;margin:1.9vw 0 1.3vw}
+.pick input{flex:1;padding:1vw 1.7vw;border-radius:3vw;background:rgba(0,0,0,.24)}
+.chosen{padding:1.6vw 1.2vw;min-height:10.4vw}.chosen .drag{opacity:.45}
+.none{grid-column:1/-1;opacity:.6;align-self:center;text-align:center;padding:2vw}
+</style>
+<nav><h1>BlurDesk</h1></nav>
+<main class="scroll"></main>
+<button id="x" aria-label="Închide"><svg viewBox="0 0 12 12"><path d="m2 2 8 8M10 2l-8 8"/></svg></button>
+<script src="i18n.js"></script><script src="common.js"></script><script src="controls.js"></script>
+<script>
+draggable();
+let apps = [], lists = { pins: [], desk: [] }, list = 'pins', find = '', redraw = null, rec = null;
+const main = $('main'), MAX = { pins: 14, desk: 8 };
+const h3 = t => el('h3', '', tr(t));
+
+// choosing apps: the chosen ones on top (drag to reorder), all apps below
+const choose = () => {
+  const top = el('div', 'box chosen grid'), all = el('div', 'grid'), bar = el('div', 'pick'), q = el('input'), tabs = el('div', 'seg'), hint = el('p', '', tr('Trage ca să schimbi ordinea, click ca să scoți.'));
+  const save = l => { lists[list] = l; send(list, '', { list: l }); draw(); };
+  const draw = () => {
+    const ids = lists[list], full = ids.length >= MAX[list];
+    [...tabs.children].forEach((b, i) => b.classList.toggle('on', (i ? 'desk' : 'pins') === list));
+    top.replaceChildren(...ids.map(i => apps.find(a => a.id === i)).filter(Boolean).map(a => {
+      const t = tile(a, () => {});
+      t.dataset.id = a.id;
+      t.oncontextmenu = e => e.preventDefault();
+      t.onpointerdown = e => {
+        if (e.button) return;
+        let moved = false;
+        t.setPointerCapture(e.pointerId);
+        t.onpointermove = m => {
+          if (!moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 6) return;
+          moved = true;
+          t.classList.add('drag');
+          const o = document.elementsFromPoint(m.clientX, m.clientY).map(x => x.closest('.chosen .app')).find(x => x && x !== t);
+          if (o) [...top.children].indexOf(o) > [...top.children].indexOf(t) ? o.after(t) : o.before(t);
+        };
+        t.onpointerup = () => {
+          t.onpointermove = t.onpointerup = null;
+          save(moved ? [...top.children].map(c => c.dataset.id) : ids.filter(i => i !== a.id));
+        };
+      };
+      return t;
+    }));
+    if (!top.children.length) top.append(el('div', 'none', tr('Nimic aici încă')));
+    hint.textContent = tr(full ? 'Lista e plină' : 'Trage ca să schimbi ordinea, click ca să scoți.');
+    all.replaceChildren(...match(apps, find).map(a => {
+      const has = ids.includes(a.id), t = tile(a, () => { if (has) save(ids.filter(i => i !== a.id)); else if (!full) save([...ids, a.id]); });
+      t.oncontextmenu = e => e.preventDefault();
+      t.classList.toggle('on', has);
+      return t;
+    }));
+  };
+  for (const [k, n] of [['pins', 'Pe bară'], ['desk', 'Pe desktop']]) { const b = el('button', '', tr(n)); b.onclick = () => { list = k; draw(); }; tabs.append(b); }
+  q.placeholder = q.ariaLabel = tr('Caută o aplicație');
+  q.value = find;
+  q.oninput = () => { find = q.value; draw(); };
+  bar.append(tabs, q);
+  redraw = draw;
+  draw();
+  return [bar, hint, top, h3('Adaugă aplicații'), all];
+};
+
+const key = (k, i) => {
+  const b = el('button', 'btn key');
+  const stop = v => { rec = null; b.classList.remove('rec'); if (v != null) put({ [k]: v }); requestAnimationFrame(() => send('keys', 'on')); sync(); };
+  b.onclick = () => { rec?.(); b.classList.add('rec'); b.textContent = tr('Apasă tastele…'); rec = stop; rec.key = press; send('keys', 'off'); };
+  b.onblur = () => { if (rec === stop) stop(); };
+  const press = e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') return stop();
+    if (e.key === 'Backspace') return stop('');
+    const c = e.code.match(/^(?:Key|Digit)(\w)$|^(F\d+|Space)$/), n = c && (c[1] || c[2]);
+    if (n && (e.ctrlKey || e.altKey || /^F\d/.test(n))) stop([e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', n].filter(Boolean).join('+'));
+  };
+  return bound(b, () => {
+    if (rec !== stop) b.textContent = prefs[k] || tr('Fără scurtătură');
+    const d = b.previousSibling;
+    if (!d) return;
+    $('.err', d)?.remove();
+    if (prefs.key_err?.[i]) d.append(el('small', 'err', tr('Ocupată de altă aplicație')));
+  });
+};
+const sure = (text, f) => { const b = btn(text, () => { if (b.dataset.ask) f(); else { b.dataset.ask = 1; b.textContent = tr('Sigur?'); setTimeout(() => { delete b.dataset.ask; b.textContent = tr(text); }, 2500); } }); return b; };
+
+const PAGES = {
+  'Aspect': () => [h3('Temă'), themes(), h3('Culori'), box(
+    row('Culoarea sticlei', '', colors('tint', ['#161823', '#1d1d20', '#0b2b40', '#11291f', '#25173d', '#3d1c18'])),
+    row('Culoarea de accent', 'Butoane pornite și aplicația activă', colors('accent', ['#3e7bfa', '#1ea7e8', '#2bb673', '#9b6bff', '#ff7a45', '#f2559c'])),
+    row('Cât de închisă e sticla', '', range('dim', 30, 180, 5, '%')),
+    row('Blur', '', range('blur', 1, 12, 1)),
+    row('Cât de vii sunt culorile din spate', '', range('saturation', 0, 250, 10, '%'))), h3('Forma iconițelor'), box(
+    row('Forma iconițelor', '', seg('shape', SHAPES)),
+    row('Colțurile panourilor', '', range('round', 0, 160, 10, '%')))],
+  'Bară': () => [box(
+    row('Poziția iconițelor', '', seg('align', [['left', 'Stânga'], ['center', 'Centru']])),
+    row('Mărimea iconițelor', '', range('icons', 44, 72, 2, '%')),
+    row('Bară pe toate ecranele', 'Altfel doar pe ecranul principal', toggle('all_screens')),
+    row('Butoanele de navigare', 'Ferestre deschise, desktop și înapoi', toggle('nav')),
+    row('Butonul de căutare', '', toggle('search_btn')),
+    row('Butonul pentru iconițe ascunse', '', toggle('tray')),
+    row('Ceas de 24 de ore', '', toggle('h24')),
+    row('Secunde la ceas', '', toggle('seconds')),
+    row('Data sub ceas', '', toggle('date')))],
+  'Ferestre și animații': () => {
+    const delay = row('Întârziere la hover', '', range('peek_delay', 0, 1000, 10, ' ms'));
+    return [box(
+      row('Previzualizarea ferestrelor', 'Toate ferestrele unei aplicații, cu imagine live', seg('peek', PEEK)),
+      bound(delay, () => delay.hidden = prefs.peek !== 'hover')), h3('Animații'), box(
+      row('Animații', '', toggle('anim')),
+      row('Ferestrele ies din iconiță', 'Și intră înapoi când le minimizezi', toggle('fly')),
+      row('Viteza animațiilor', '', range('speed', 50, 200, 10, '%')))];
+  },
+  'Sertar și căutare': () => [box(
+    row('Mărimea sertarului', '', range('drawer', 75, 130, 5, '%')),
+    row('Iconițe pe rând', '', range('columns', 6, 10, 1)),
+    row('Motor de căutare', '', seg('engine', [['google', 'Google'], ['bing', 'Bing'], ['duckduckgo', 'DuckDuckGo']])))],
+  'Aplicații': choose,
+  'Scurtături': () => {
+    const b = box(row('Deschide aplicațiile', '', key('key_apps', 0)), row('Deschide căutarea', '', key('key_search', 1)));
+    sync();
+    return [el('p', '', tr('Click pe scurtătură, apoi apasă combinația nouă. Esc renunță, Backspace o șterge.')), b];
+  },
+  'General': () => [box(
+    row('Limba', '', seg('lang', LANG)),
+    row('Pornește odată cu Windows', '', toggle('autostart')),
+    row('Iconițe pe desktop', 'Rândul de aplicații de deasupra barei', toggle('desk'))), h3('BlurDesk'), box(
+    row('Configurarea inițială', 'Pornește din nou pașii de la început', btn('Deschide', () => send('setup'))),
+    row('Fișierele BlurDesk', 'Setările și jurnalul de erori', btn('Deschide', () => { send('close'); send('folder'); })),
+    row('Setările implicite', 'Aplicațiile alese rămân', sure('Resetează', () => send('reset'))),
+    row('Închide BlurDesk', 'Revine bara Windows', sure('Ieșire', () => send('quit'))))],
+};
+const show = p => {
+  rec?.();
+  sessionStorage.page = p;
+  syncs.length = 0;
+  redraw = null;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  main.replaceChildren(el('h2', '', tr(p)), ...PAGES[p]());
+  main.scrollTop = 0;
+  main.animate([{ opacity: 0, transform: 'translateY(1.2vw)' }, { opacity: 1, transform: 'none' }], { duration: dur(260), easing: 'cubic-bezier(.22,.25,0,1)' });
+};
+$('#x').onclick = () => send('close');
+addEventListener('keydown', e => { if (rec) rec.key(e); else if (e.key === 'Escape') send('close'); }, true);
+on({
+  prefs() {
+    if ($('nav button')) return sync();
+    for (const p in PAGES) { const b = el('button', '', tr(p)); b.dataset.p = p; b.onclick = () => show(p); $('nav').append(b); }
+    const f = el('footer');
+    f.append(`${tr('Versiunea')} ${version}`, el('br'), tr('open source, licență MIT'));
+    $('nav').append(f);
+    show(PAGES[sessionStorage.page] ? sessionStorage.page : 'Aspect');
+  },
+  apps(d) { apps = d.apps; lists = { pins: d.pins, desk: d.desk }; redraw?.(); },
+  closed() { rec?.(); },
+});
+</script>
