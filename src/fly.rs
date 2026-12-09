@@ -225,17 +225,16 @@ impl App {
         make().map_err(|e| log(format!("minimize animation: {e}"))).ok()
     }
 
-    /// Brings a window to the front, out of its icon.
+    /// Brings a window to the front; a minimized one comes out of its icon.
     pub unsafe fn fly_open(&self, win: isize) {
         self.fly_stop();
         let h = HWND(win as _);
-        let home = self.home_of(h).filter(|_| self.can_fly());
+        let home = self.home_of(h).filter(|_| self.can_fly() && IsIconic(h).as_bool());
         let Some(home) = home else { return sys::activate(h) };
-        let mut cloth = None;
-        if IsIconic(h).as_bool() {
+        let cloth = {
             let mut all = self.shots.borrow_mut();
-            cloth = all.iter().position(|s| s.0 == win).map(|i| all.remove(i).1);
-        }
+            all.iter().position(|s| s.0 == win).map(|i| all.remove(i).1)
+        };
         let thumb = if cloth.is_some() { 0 } else { DwmRegisterThumbnail(self.fx, h).unwrap_or(0) };
         if cloth.is_none() && thumb == 0 {
             return sys::activate(h);
@@ -269,6 +268,11 @@ impl App {
         if !self.can_fly() {
             return;
         }
+        // nothing to wait for when the app is already on screen
+        let had = self.tasks.borrow().iter().find(|t| t.id == id).map(|t| t.wins.clone()).unwrap_or_default();
+        if had.iter().any(|w| bounds(HWND(*w as _)).is_some()) {
+            return;
+        }
         let Some((icon, full)) = self.apps.borrow().iter().find(|a| a.id == id).map(|a| (a.icon.clone(), a.full)) else { return };
         let from = self.fly_from();
         let at = POINT { x: from.x as i32, y: from.y as i32 };
@@ -281,7 +285,6 @@ impl App {
             Ok(c) => c,
             Err(e) => return log(format!("launch animation: {e}")),
         };
-        let had = self.tasks.borrow().iter().find(|t| t.id == id).map(|t| t.wins.clone()).unwrap_or_default();
         let now = Instant::now();
         self.fly_start(Fly {
             step: Step::Out,
